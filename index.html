@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoPost Hub — Sheet Email A ke Channel Email B</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-6xl mx-auto px-4 py-8">
+    <!-- Header -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-800 pb-6 mb-6">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-white">AutoPost Production Hub</h1>
+        <p class="text-sm text-slate-400">Sinkronisasi Google Sheet &amp; Video (Email A) &rarr; YouTube, TikTok, Facebook (Email B)</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <input id="apiUrlInput" type="url" placeholder="Tempel URL Web App Apps Script (Email B)..."
+          class="w-72 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500" />
+        <button onclick="saveApiUrl()"
+          class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium px-3 py-2 rounded-lg transition">
+          Hubungkan
+        </button>
+      </div>
+    </header>
+
+    <!-- Toolbar Filter & Action -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="statusFilter" onchange="renderProjects()"
+          class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200">
+          <option value="ALL">Semua Status</option>
+          <option value="SIAP_TAYANG">SIAP_TAYANG (Antrean)</option>
+          <option value="TAYANG">TAYANG (Selesai)</option>
+          <option value="ERROR_POST">ERROR_POST</option>
+        </select>
+        <input id="searchInput" oninput="renderProjects()" type="text" placeholder="Cari Project_ID atau Judul..."
+          class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 w-56 focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div class="flex gap-2">
+        <button onclick="runSchedulerNow()"
+          class="bg-emerald-600/20 text-emerald-400 border border-emerald-600/40 hover:bg-emerald-600/30 text-xs font-medium px-3 py-2 rounded-lg transition">
+          Eksekusi Jadwal Jatuh Tempo
+        </button>
+        <button onclick="loadProjects()"
+          class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition">
+          Refresh Sheet
+        </button>
+      </div>
+    </div>
+
+    <!-- Daftar Proyek -->
+    <div id="projectList" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <p class="text-sm text-slate-500">Hubungkan URL Web App Apps Script terlebih dahulu untuk memuat proyek dari Sheet Email A.</p>
+    </div>
+  </div>
+
+  <!-- Modal Atur Jadwal & Platform -->
+  <div id="editModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold text-white">Atur Jadwal Autopost</h2>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">&times;</button>
+      </div>
+      <p id="modalProjectTitle" class="text-xs text-indigo-400 font-medium"></p>
+      <input type="hidden" id="modalProjectId" />
+
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Jadwal Tayang</label>
+        <input id="modalJadwal" type="datetime-local"
+          class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-400 mb-2">Platform Target (Email B)</label>
+        <div class="flex gap-3">
+          <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 px-3 py-2 rounded-lg text-xs cursor-pointer">
+            <input type="checkbox" value="youtube" class="modal-plat accent-red-500" /> YouTube
+          </label>
+          <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 px-3 py-2 rounded-lg text-xs cursor-pointer">
+            <input type="checkbox" value="tiktok" class="modal-plat accent-cyan-400" /> TikTok
+          </label>
+          <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 px-3 py-2 rounded-lg text-xs cursor-pointer">
+            <input type="checkbox" value="facebook" class="modal-plat accent-blue-500" /> Facebook
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Status Proyek</label>
+        <select id="modalStatus" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+          <option value="SIAP_TAYANG">SIAP_TAYANG (Aktifkan Autopost)</option>
+          <option value="DRAFT">DRAFT (Tunda)</option>
+          <option value="REVISI">REVISI</option>
+        </select>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal()" class="px-4 py-2 rounded-lg bg-slate-800 text-xs text-slate-300">Batal</button>
+        <button onclick="saveProjectSchedule()" id="saveModalBtn"
+          class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white">
+          Simpan ke Sheet
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let API_URL = localStorage.getItem("gas_autopost_sheetA_url") || "";
+    let allProjects = [];
+    document.getElementById("apiUrlInput").value = API_URL;
+
+    function saveApiUrl() {
+      const val = document.getElementById("apiUrlInput").value.trim();
+      if (!val) return alert("Tempel URL Web App terlebih dahulu.");
+      API_URL = val;
+      localStorage.setItem("gas_autopost_sheetA_url", val);
+      loadProjects();
+    }
+
+    async function loadProjects() {
+      if (!API_URL) return;
+      const container = document.getElementById("projectList");
+      container.innerHTML = '<p class="text-sm text-slate-400">Mengambil data dari Google Sheet Email A...</p>';
+      try {
+        const res = await fetch(`${API_URL}?action=listProjects`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        allProjects = data.projects || [];
+        renderProjects();
+      } catch (err) {
+        container.innerHTML = `<p class="text-sm text-rose-400">Gagal memuat: ${escapeHtml(err.message)}</p>`;
+      }
+    }
+
+    function renderProjects() {
+      const container = document.getElementById("projectList");
+      const filterStatus = document.getElementById("statusFilter").value;
+      const keyword = document.getElementById("searchInput").value.toLowerCase();
+
+      const filtered = allProjects.filter(p => {
+        const matchStatus = filterStatus === "ALL" || p.status.toUpperCase() === filterStatus;
+        const matchKey = !keyword ||
+          p.projectId.toLowerCase().includes(keyword) ||
+          p.judulKerja.toLowerCase().includes(keyword);
+        return matchStatus && matchKey;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<p class="text-sm text-slate-500">Tidak ada proyek yang sesuai filter.</p>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(p => `
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div class="space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-[11px] font-mono text-indigo-400">${escapeHtml(p.projectId)}</span>
+                <h3 class="font-semibold text-base text-white leading-snug">${escapeHtml(p.judulKerja || "(Tanpa Judul)")}</h3>
+              </div>
+              <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full shrink-0 ${statusBadge(p.status)}">
+                ${escapeHtml(p.status || "TANPA STATUS")}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap gap-2 text-[11px] text-slate-300">
+              ${p.format ? `<span class="bg-slate-800 px-2 py-0.5 rounded">${escapeHtml(p.format)}</span>` : ""}
+              ${p.gayaVisual ? `<span class="bg-slate-800 px-2 py-0.5 rounded">${escapeHtml(p.gayaVisual)}</span>` : ""}
+              ${p.picAktif ? `<span class="bg-slate-800 px-2 py-0.5 rounded">PIC: ${escapeHtml(p.picAktif)}</span>` : ""}
+              ${p.labelAiWajib ? `<span class="bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded">AI Label: ${escapeHtml(p.labelAiWajib)}</span>` : ""}
+            </div>
+
+            <!-- Tautan Aset -->
+            <div class="flex flex-wrap gap-3 text-xs pt-1">
+              ${assetLink(p.linkVideo, "Video Final")}
+              ${assetLink(p.linkThumbnail, "Thumbnail")}
+              ${assetLink(p.linkScriptSeo, "Script SEO")}
+              ${assetLink(p.linkQcReport, "QC Report")}
+            </div>
+
+            ${p.catatanBos ? `<p class="text-xs text-slate-400 bg-slate-950 p-2 rounded-lg border border-slate-800"><strong>Catatan Bos:</strong> ${escapeHtml(p.catatanBos)}</p>` : ""}
+          </div>
+
+          <div class="border-t border-slate-800 pt-3 flex flex-col gap-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-400">Jadwal: <strong class="text-slate-200">${escapeHtml(formatDate(p.jadwalTayang))}</strong></span>
+              <span class="uppercase tracking-wider text-indigo-400 text-[11px]">${escapeHtml(p.platforms.join(" · "))}</span>
+            </div>
+            ${p.logAutopost ? `<p class="text-[11px] text-slate-500 truncate" title="${escapeHtml(p.logAutopost)}">Log: ${escapeHtml(p.logAutopost)}</p>` : ""}
+            <button onclick="openEditModal('${escapeHtml(p.projectId)}')"
+              class="w-full mt-1 bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white text-xs font-medium py-2 rounded-lg transition">
+              Atur Jadwal &amp; Platform
+            </button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function openEditModal(projectId) {
+      const p = allProjects.find(x => x.projectId === projectId);
+      if (!p) return;
+      document.getElementById("modalProjectId").value = p.projectId;
+      document.getElementById("modalProjectTitle").textContent = `${p.projectId} — ${p.judulKerja}`;
+
+      const dtInput = document.getElementById("modalJadwal");
+      if (p.jadwalTayang && !isNaN(new Date(p.jadwalTayang).getTime())) {
+        const d = new Date(p.jadwalTayang);
+        d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+        dtInput.value = d.toISOString().slice(0, 16);
+      } else {
+        dtInput.value = "";
+      }
+
+      document.querySelectorAll(".modal-plat").forEach(cb => {
+        cb.checked = p.platforms.includes(cb.value);
+      });
+
+      const statusSel = document.getElementById("modalStatus");
+      statusSel.value = ["SIAP_TAYANG", "DRAFT", "REVISI"].includes(p.status.toUpperCase())
+        ? p.status.toUpperCase() : "SIAP_TAYANG";
+
+      document.getElementById("editModal").classList.remove("hidden");
+      document.getElementById("editModal").classList.add("flex");
+    }
+
+    function closeModal() {
+      document.getElementById("editModal").classList.add("hidden");
+      document.getElementById("editModal").classList.remove("flex");
+    }
+
+    async function saveProjectSchedule() {
+      const btn = document.getElementById("saveModalBtn");
+      const projectId = document.getElementById("modalProjectId").value;
+      const jadwalRaw = document.getElementById("modalJadwal").value;
+      const status = document.getElementById("modalStatus").value;
+      const platforms = [...document.querySelectorAll(".modal-plat:checked")].map(el => el.value);
+
+      if (platforms.length === 0) return alert("Pilih minimal 1 platform.");
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "updateProject",
+            projectId: projectId,
+            jadwalTayang: jadwalRaw ? new Date(jadwalRaw).toISOString() : "",
+            status: status,
+            platforms: platforms
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        closeModal();
+        loadProjects();
+      } catch (err) {
+        alert("Gagal menyimpan: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Simpan ke Sheet";
+      }
+    }
+
+    async function runSchedulerNow() {
+      if (!API_URL) return;
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "runNow" })
+      });
+      const data = await res.json();
+      alert(data.ok ? data.message : "Error: " + data.error);
+      loadProjects();
+    }
+
+    function assetLink(url, label) {
+      if (!url) return `<span class="text-slate-600 line-through">${label}</span>`;
+      return `<a href="${escapeHtml(url)}" target="_blank" class="text-indigo-400 hover:underline">${label} &nearr;</a>`;
+    }
+
+    function statusBadge(s) {
+      const u = String(s || "").toUpperCase();
+      if (u === "TAYANG") return "bg-emerald-500/20 text-emerald-400";
+      if (u === "SIAP_TAYANG") return "bg-indigo-500/20 text-indigo-300";
+      if (u === "PROCESSING") return "bg-amber-500/20 text-amber-400";
+      if (u === "ERROR_POST") return "bg-rose-500/20 text-rose-400";
+      return "bg-slate-800 text-slate-400";
+    }
+
+    function formatDate(iso) {
+      if (!iso) return "Belum dijadwalkan";
+      const d = new Date(iso);
+      return isNaN(d.getTime()) ? iso : d.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    if (API_URL) loadProjects();
+  </script>
+</body>
+</html>
